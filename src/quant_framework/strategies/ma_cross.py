@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import backtrader as bt
 
+from quant_framework.portfolio import FixedFractionAllocator, PositionContext
+
 
 class MovingAverageCrossStrategy(bt.Strategy):
     """Buy when the short SMA crosses above the long SMA, sell on cross down."""
@@ -12,6 +14,7 @@ class MovingAverageCrossStrategy(bt.Strategy):
         ("short_window", 20),
         ("long_window", 60),
         ("position_size", 0.95),
+        ("allocator", None),
     )
 
     def __init__(self) -> None:
@@ -21,6 +24,7 @@ class MovingAverageCrossStrategy(bt.Strategy):
             raise ValueError("short_window must be smaller than long_window.")
         if not 0 < self.p.position_size <= 1:
             raise ValueError("position_size must be in (0, 1].")
+        self.allocator = self.p.allocator or FixedFractionAllocator(self.p.position_size)
 
         short_ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.p.short_window)
         long_ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.p.long_window)
@@ -36,8 +40,13 @@ class MovingAverageCrossStrategy(bt.Strategy):
             return
 
         if not self.position and self.crossover > 0:
-            cash_to_use = self.broker.getcash() * self.p.position_size
-            size = int(cash_to_use / self.data.close[0])
+            size = self.allocator.allocate(
+                PositionContext(
+                    cash=float(self.broker.getcash()),
+                    equity=float(self.broker.getvalue()),
+                    price=float(self.data.close[0]),
+                )
+            )
             if size > 0:
                 self.order = self.buy(size=size)
         elif self.position and self.crossover < 0:

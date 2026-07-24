@@ -1,0 +1,9 @@
+import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
+import type { PortfolioPosition } from '../api/types'
+
+export function PositionDialog({ initial, onClose, onSave }: { initial?: PortfolioPosition; onClose: () => void; onSave: (value: Omit<PortfolioPosition, 'id'>) => void }) {
+  const [form, setForm] = useState({ code: '', name: '', quantity: 100, cost: 0, purchaseDate: new Date().toISOString().slice(0, 10) })
+  useEffect(() => { if (initial) setForm({ code: initial.code, name: initial.name, quantity: initial.quantity, cost: initial.cost, purchaseDate: initial.purchaseDate }) }, [initial])
+  return <div className="modal-backdrop"><form className="position-dialog" onSubmit={e => { e.preventDefault(); onSave(form) }}><header><h2>{initial ? '编辑持仓' : '新增持仓'}</h2><button type="button" aria-label="关闭" onClick={onClose}><X size={19}/></button></header><label>股票代码<input required pattern="[0-9]{6}" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })}/></label><label>股票名称<input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label><div className="form-row"><label>数量<input required min="100" step="100" type="number" value={form.quantity} onChange={e => setForm({ ...form, quantity: Number(e.target.value) })}/></label><label>成本价<input required min="0.01" step="0.01" type="number" value={form.cost} onChange={e => setForm({ ...form, cost: Number(e.target.value) })}/></label></div><label>买入日期<input required type="date" value={form.purchaseDate} onChange={e => setForm({ ...form, purchaseDate: e.target.value })}/></label><p>数量须为 100 股整数倍。系统仅记录持仓，不会发起交易。</p><footer><button type="button" className="secondary-button" onClick={onClose}>取消</button><button className="primary-button">保存持仓</button></footer></form></div>
+}

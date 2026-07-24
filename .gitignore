@@ -7,3 +7,14 @@ __pycache__/
 .DS_Store
 *.log
 *.egg-info/
+web/node_modules/
+web/dist/
+web/*.tsbuildinfo
+web/vite.config.js
+web/vite.config.d.ts
+web/vitest.config.js
+web/vitest.config.d.ts
+data/dashboard/
+data/market/
+data/models/
+outputs/data_acquisition/

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+import tempfile
 
 import pandas as pd
 
@@ -16,12 +18,36 @@ class ParquetStore:
     def save_daily(self, symbol: str, df: pd.DataFrame) -> Path:
         if df.empty:
             raise ValueError("Cannot save an empty daily dataframe.")
+        if "date" not in df.columns:
+            raise ValueError("Daily dataframe must contain a date column.")
         self.root.mkdir(parents=True, exist_ok=True)
         path = self._path(symbol)
         saved = df.copy()
-        saved["date"] = pd.to_datetime(saved["date"])
-        saved = saved.sort_values("date").reset_index(drop=True)
-        saved.to_parquet(path, index=False)
+        saved["date"] = pd.to_datetime(saved["date"]).dt.normalize()
+        if path.exists():
+            existing = pd.read_parquet(path)
+            existing["date"] = pd.to_datetime(existing["date"]).dt.normalize()
+            saved = pd.concat([existing, saved], ignore_index=True)
+        saved = (
+            saved.sort_values("date", kind="stable")
+            .drop_duplicates("date", keep="last")
+            .reset_index(drop=True)
+        )
+
+        temporary_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=self.root,
+                prefix=f".{path.stem}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary:
+                temporary_path = Path(temporary.name)
+            saved.to_parquet(temporary_path, index=False)
+            os.replace(temporary_path, path)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
         return path
 
     def load_daily(

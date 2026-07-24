@@ -46,3 +46,32 @@ def test_parquet_store_round_trip_filters_dates(tmp_path) -> None:
 
     assert loaded["date"].dt.strftime("%Y-%m-%d").tolist() == ["2024-01-02", "2024-01-03"]
     assert loaded["close"].tolist() == [2.5, 3.5]
+
+
+def test_parquet_store_incrementally_upserts_dates(tmp_path) -> None:
+    original = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2024-01-01", "2024-01-02"]),
+            "close": [10.0, 20.0],
+            "symbol": ["000001", "000001"],
+        }
+    )
+    update = pd.DataFrame(
+        {
+            "date": [pd.Timestamp("2024-01-02 15:00:00"), pd.Timestamp("2024-01-03")],
+            "close": [22.0, 30.0],
+            "symbol": ["000001", "000001"],
+        }
+    )
+    store = ParquetStore(tmp_path)
+
+    store.save_daily("000001", original)
+    store.save_daily("000001", update)
+    loaded = store.load_daily("000001")
+
+    assert loaded["date"].dt.strftime("%Y-%m-%d").tolist() == [
+        "2024-01-01",
+        "2024-01-02",
+        "2024-01-03",
+    ]
+    assert loaded["close"].tolist() == [10.0, 22.0, 30.0]

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import backtrader as bt
 
+from quant_framework.portfolio import FixedFractionAllocator, PositionContext
+
 
 class DualThrustStrategy(bt.Strategy):
     """Trade breakouts above/below a volatility range around the current open."""
@@ -13,6 +15,7 @@ class DualThrustStrategy(bt.Strategy):
         ("k1", 0.2),
         ("k2", 0.5),
         ("position_size", 0.95),
+        ("allocator", None),
     )
 
     def __init__(self) -> None:
@@ -22,6 +25,7 @@ class DualThrustStrategy(bt.Strategy):
             raise ValueError("k1 and k2 must be positive.")
         if not 0 < self.p.position_size <= 1:
             raise ValueError("position_size must be in (0, 1].")
+        self.allocator = self.p.allocator or FixedFractionAllocator(self.p.position_size)
         self.order = None
 
     def notify_order(self, order) -> None:  # noqa: ANN001 - backtrader dynamic object.
@@ -42,7 +46,13 @@ class DualThrustStrategy(bt.Strategy):
         lower_bound = self.data.open[0] - self.p.k2 * price_range
 
         if not self.position and self.data.close[0] > upper_bound:
-            size = int(self.broker.getcash() * self.p.position_size / self.data.close[0])
+            size = self.allocator.allocate(
+                PositionContext(
+                    cash=float(self.broker.getcash()),
+                    equity=float(self.broker.getvalue()),
+                    price=float(self.data.close[0]),
+                )
+            )
             if size > 0:
                 self.order = self.buy(size=size)
         elif self.position and self.data.close[0] < lower_bound:
