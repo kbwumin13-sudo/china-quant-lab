@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import backtrader as bt
 
+from quant_framework.portfolio import AtrRiskAllocator, PositionContext
+
 
 class TurtleTradingStrategy(bt.Strategy):
     """Donchian breakout with ATR-based pyramiding and stop loss."""
@@ -16,6 +18,7 @@ class TurtleTradingStrategy(bt.Strategy):
         ("max_units", 4),
         ("add_atr_multiple", 0.5),
         ("stop_atr_multiple", 2.0),
+        ("allocator", None),
     )
 
     def __init__(self) -> None:
@@ -25,6 +28,7 @@ class TurtleTradingStrategy(bt.Strategy):
             raise ValueError("risk_fraction must be in (0, 1].")
         if self.p.max_units <= 0:
             raise ValueError("max_units must be positive.")
+        self.allocator = self.p.allocator or AtrRiskAllocator(self.p.risk_fraction)
 
         self.atr = bt.indicators.AverageTrueRange(self.data, period=self.p.atr_window)
         self.entry_high = bt.indicators.Highest(self.data.high(-1), period=self.p.entry_window)
@@ -74,7 +78,11 @@ class TurtleTradingStrategy(bt.Strategy):
                 self.order = self.buy(size=size)
 
     def _unit_size(self, atr: float) -> int:
-        risk_cash = self.broker.getvalue() * self.p.risk_fraction
-        by_risk = int(risk_cash / atr)
-        by_cash = int(self.broker.getcash() / self.data.close[0])
-        return max(0, min(by_risk, by_cash))
+        return self.allocator.allocate(
+            PositionContext(
+                cash=float(self.broker.getcash()),
+                equity=float(self.broker.getvalue()),
+                price=float(self.data.close[0]),
+                volatility=atr,
+            )
+        )

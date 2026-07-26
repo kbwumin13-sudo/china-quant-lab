@@ -1,0 +1,3 @@
+.market-table .empty-row { cursor: default; }
+.market-table .empty-row td { height: 300px; text-align: center; color: #747b75; }
+.market-table .empty-row:hover { background: transparent; }
