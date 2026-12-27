@@ -1,0 +1,4 @@
+model,n_periods_nonov,ic_nonov,crash_auc
+Mom120_Ref,120,0.0115,0.5364
+LGB_ExMed,120,-0.0056,0.5664
+LGB_NegCrash,120,0.0294,0.748

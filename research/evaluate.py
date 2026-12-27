@@ -98,5 +98,23 @@ def main():
               f"   top group positive {r['top_k_win_pct']}%")
 
 
+    print("\nETF ranking   |   Non-overlapping cross sections")
+    for row in read("etf_ranking"):
+        print(f"{row['model']:14} Rank IC {row['ic_nonov']:>7}   crash AUC {row['crash_auc']}")
+
+    print("\nSensitivity checks   |   Historical summaries")
+    for name, growth, loss, reference in (
+        ("etf_variants", "from_2014_cagr_pct", "from_2014_drawdown_pct", "OFF_F1_100K_Exact"),
+        ("fusion", "mean_cagr_pct", "mean_drawdown_pct", "F_V4_U1_Frozen_c50"),
+    ):
+        rows = read(name)
+        baseline = next(r for r in rows if r["variant"] == reference)
+        highest = max(rows, key=lambda r: float(r[growth]))
+        print(f"{name} ({len(rows)} variants)")
+        for entry in (baseline, highest):
+            print(f"  {entry['variant']:33} CAGR {float(entry[growth]):.2f}%"
+                  f"   max DD {float(entry[loss]):.2f}%")
+
+
 if __name__ == "__main__":
     main()
