@@ -18,3 +18,16 @@ data/dashboard/
 data/market/
 data/models/
 outputs/data_acquisition/
+
+# Keep local runs and data exports out of commits.
+data/*
+!data/stock_pool/
+outputs/
+*.zip
+*.sqlite*
+*.db
+.env
+.env.*
+!.env.example
+*.pem
+*.key
